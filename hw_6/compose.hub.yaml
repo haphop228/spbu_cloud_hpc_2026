@@ -1,0 +1,6 @@
+# Overlay for pulling both images without building from source.
+services:
+  app:
+    image: ${DOCKERHUB_USERNAME:?Set the publisher Docker ID}/spbu-cloudcalc-2026:${CLOUDCALC_TAG:-latest}
+  db:
+    image: ${DOCKERHUB_USERNAME:?Set the publisher Docker ID}/spbu-cloudcalc-2026:db-${CLOUDCALC_TAG:-latest}

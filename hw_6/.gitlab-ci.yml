@@ -73,9 +73,15 @@ build:
         --local context="$CLOUDCALC_DIR" \
         --local dockerfile="$CLOUDCALC_DIR" \
         --output type=oci,dest=cloudcalc.tar
-    - test -s cloudcalc.tar
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context="$CLOUDCALC_DIR/db" \
+        --local dockerfile="$CLOUDCALC_DIR/db" \
+        --output type=oci,dest=postgres.tar
+    - test -s cloudcalc.tar && test -s postgres.tar
   artifacts:
-    paths: [cloudcalc.tar]
+    paths: [cloudcalc.tar, postgres.tar]
     expire_in: 1 day
 
 publish:
@@ -88,10 +94,4 @@ publish:
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   script:
-    - |
-      printf '%s' "$CI_REGISTRY_PASSWORD" | skopeo login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-      trap 'skopeo logout "$CI_REGISTRY"' EXIT
-      for tag in "$CI_COMMIT_SHA" latest; do
-        skopeo copy oci-archive:cloudcalc.tar "docker://$CI_REGISTRY_IMAGE:$tag"
-      done
-      printf '%s\n' "$CI_PIPELINE_URL" "$CI_PROJECT_URL/-/container_registry" "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHA"
+    - sh "$CLOUDCALC_DIR/publish.sh"
