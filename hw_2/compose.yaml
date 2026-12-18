@@ -1,0 +1,37 @@
+services:
+  db:
+    build: ./db
+    environment:
+      POSTGRES_DB: cloudcalc
+      # Local classroom setup only. See the role restrictions in db/pg_hba.conf.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    volumes:
+      - history:/var/lib/postgresql/data
+    networks: [storage]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cloudcalc -d cloudcalc"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_USER: cloudcalc
+      POSTGRES_DB: cloudcalc
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [default, storage]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+volumes:
+  history:
+networks:
+  storage:
+    internal: true
