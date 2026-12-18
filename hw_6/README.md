@@ -1,17 +1,18 @@
-# ДЗ 6. GitLab CI/CD для CloudCalc
+# ДЗ 6. CI/CD для CloudCalc
 
-[Условие](TASK.md) · [Конфигурация GitLab CI](.gitlab-ci.yml) · [Запуск пайплайна и ссылки для сдачи](CI.md)
+[Условие](TASK.md) · [Результат GitHub Actions](https://github.com/haphop228/spbu_cloud_hpc_2026/actions/runs/50267375239) · [Конфигурация GitLab CI](.gitlab-ci.yml) · [Docker Hub](https://hub.docker.com/r/haphop228/spbu-cloudcalc-2026/tags)
 
-Изменения проходят четыре этапа. Ruff проверяет код, pytest запускает тесты с PostgreSQL и измеряет покрытие, BuildKit собирает образы FastAPI и PostgreSQL. Skopeo публикует оба образа в Docker Hub при настроенных переменных или в GitLab Container Registry по умолчанию. Публикация доступна только в основной ветке.
+Пайплайн запускается в GitHub Actions. Ruff проверяет код, pytest выполняет тесты с PostgreSQL и измеряет покрытие. BuildKit собирает образы приложения и базы для AMD64 и ARM64. Перед публикацией Compose запускает вариант AMD64 и проверяет, что после пересоздания контейнеров история вычислений сохраняется.
 
 ```mermaid
 flowchart LR
     L[Ruff] --> T[pytest и PostgreSQL]
-    T --> B[BuildKit]
-    B -->|OCI-архивы| P[Публикация в основной ветке]
+    T --> B[Сборка двух образов]
+    B --> C[Проверка истории в Compose]
+    C -->|Run workflow из main| P[Docker Hub]
 ```
 
-Папку можно использовать самостоятельно как корень проекта GitLab. В составе общего репозитория конфигурация подключается из корневого файла. При отправке коммита только на GitHub GitLab CI не запускается. О том, как включить пайплайн и получить ссылки на запуск и образы, читайте в [CI.md](CI.md).
+Для GitLab CI эту папку можно использовать как самостоятельный проект. Корневой `.gitlab-ci.yml` общего репозитория подключает ту же конфигурацию. [Как запустить оба варианта и проверить результат](CI.md).
 
 ## Приложение
 
@@ -37,10 +38,9 @@ docker compose ps
 
 ## Запуск опубликованных образов
 
-Для проверки образов с Docker Hub вместо локальной сборки укажите Docker ID владельца. Теги `latest` и `db-latest` соответствуют приложению и базе. При необходимости задайте `CLOUDCALC_TAG` равным полному SHA коммита **из GitLab** для выбора конкретной версии обоих образов.
+В [публичном репозитории Docker Hub](https://hub.docker.com/r/haphop228/spbu-cloudcalc-2026/tags) тег `latest` соответствует CloudCalc, а `db-latest` — PostgreSQL. Для скачивания не требуется вход в Docker Hub. Чтобы выбрать конкретную сборку, задайте переменной `CLOUDCALC_TAG` полный SHA коммита. Compose сам добавит префикс `db-` для базы.
 
 ```sh
-export DOCKERHUB_USERNAME='<Docker ID владельца>'
 docker compose -f compose.yaml -f compose.hub.yaml up -d --wait --no-build --pull always
 ```
 

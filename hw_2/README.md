@@ -24,10 +24,9 @@ docker compose ps
 
 ## Запуск опубликованных образов
 
-Для проверки образов с Docker Hub вместо локальной сборки укажите Docker ID владельца. Теги `latest` и `db-latest` соответствуют приложению и базе. При необходимости задайте `CLOUDCALC_TAG` равным полному SHA коммита **из GitLab** для выбора конкретной версии обоих образов.
+В [публичном репозитории Docker Hub](https://hub.docker.com/r/haphop228/spbu-cloudcalc-2026/tags) тег `latest` соответствует CloudCalc, а `db-latest` — PostgreSQL. Для скачивания не требуется вход в Docker Hub. Чтобы выбрать конкретную сборку, задайте переменной `CLOUDCALC_TAG` полный SHA коммита. Compose сам добавит префикс `db-` для базы.
 
 ```sh
-export DOCKERHUB_USERNAME='<Docker ID владельца>'
 docker compose -f compose.yaml -f compose.hub.yaml up -d --wait --no-build --pull always
 ```
 
