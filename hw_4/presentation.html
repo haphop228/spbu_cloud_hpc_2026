@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A video streaming service</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #0e1624; font: 26px/1.35 "Helvetica Neue", Arial, sans-serif }
+main { width: 1280px; height: 720px; position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%,-50%) scale(var(--zoom, 1)); counter-reset: page }
+section { --ink: #132339; --mid: #485e72; --accent: #006963; --rule: #a7b5b9; --paper: #f9f8f3;
+  width: 100%; height: 100%; position: absolute; inset: 0; background: var(--paper);
+  color: var(--ink); padding: 66px 78px 76px; counter-increment: page; visibility: hidden }
+section[aria-current] { visibility: visible }
+.dark { --ink: #fcfaf4; --mid: #c1d1dc; --accent: #7de8cd; --rule: #4a6279; --paper: #132339 }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: 104px; line-height: 1.01; letter-spacing: -5px; font-weight: 600 }
+h2 { font-size: 52px; line-height: 1.1; letter-spacing: -1.7px }
+h3 { font-size: 29px; line-height: 1.15; font-weight: 600 }
+h2 + p { color: var(--mid); margin-top: 15px; font-size: 25px }
+footer { position: absolute; bottom: 34px; left: 78px; right: 78px; color: var(--mid);
+  font-size: 17px; display: flex; align-items: baseline; justify-content: space-between }
+footer::after { content: counter(page, decimal-leading-zero); font-variant-numeric: tabular-nums }
+.cover { display: flex; flex-direction: column; justify-content: center; padding-bottom: 90px }
+.cover p { margin-top: 36px; font-size: 37px; color: var(--mid) }
+.cover span, strong { color: var(--accent) }
+table { margin-top: 40px; border-collapse: collapse; width: 100%; font-size: 25px }
+td,th { text-align: left; vertical-align: middle; padding: 13px 0; border-top: 1px solid var(--rule) }
+thead th { border-top: none; font-size: 21px; color: var(--mid); font-weight: 500; padding-top: 0 }
+tbody th { font-weight: 600; width: 30%; padding-right: 20px }
+.numeric tr > :last-child { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums }
+.numeric td:last-child { color: var(--accent) }
+.path { margin-top: 54px }
+.path h3 { margin-bottom: 18px }
+.route { display: flex; align-items: center; gap: 20px; font-size: 29px }
+.route b { font-weight: 500; letter-spacing: -0.5px }
+.route i { display: block; height: 2px; flex: 1; background: var(--accent); position: relative }
+.route i::after { content: ""; width: 12px; height: 12px; position: absolute; top: -6px; right: 1px;
+  transform: rotate(45deg); border: solid var(--accent); border-width: 2px 2px 0 0 }
+.path p { margin-top: 14px; color: var(--mid); font-size: 23px }
+.conclusion { color: var(--ink); font-size: 25px; margin-top: 28px }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 86px; margin: 77px 0 55px }
+.pair h3 { font-size: 26px; font-weight: 500; border-bottom: 1px solid var(--rule); padding-bottom: 16px }
+.pair strong { display: block; margin-top: 21px; font-size: 73px; line-height: 1.1; letter-spacing: -3px }
+.pair p { margin-top: 8px; color: var(--mid); font-size: 24px }
+.stages { margin-top: 58px; display: grid; grid-template-columns: 34% auto; row-gap: 31px }
+.stages h3 { padding-right: 32px }
+.stages p { font-size: 25px; color: var(--mid) }
+@media print {
+  @page { size: 1280px 720px; margin: 0 }
+  body { print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  main,section { position: static; transform: none; height: auto }
+  section { position: relative; height: 720px; visibility: visible; break-after: page }
+}
+</style>
+</head>
+<body>
+<main aria-label="Video streaming architecture">
+  <section class="cover dark" aria-current="page">
+    <h1>A video<br>streaming <span>service</span></h1>
+    <p>What happens when 100,000 viewers press play in a minute?</p>
+  </section>
+  <section>
+    <h2>Who owns each decision?</h2>
+    <p>A proposed subscription service with a separate data store for each business domain</p>
+    <table>
+      <thead><tr><th>Service</th><th>Responsibility</th></tr></thead>
+      <tbody>
+        <tr><th>Authentication</th><td>Verify the account and issue a login token.</td></tr>
+        <tr><th>User</th><td>Manage profiles and save the last playback position.</td></tr>
+        <tr><th>Catalog</th><td>List titles and check regional availability.</td></tr>
+        <tr><th>Recommendations</th><td>Rank titles for a profile. Popular titles provide a fallback.</td></tr>
+        <tr><th>Billing</th><td>Confirm whether a subscription is active.</td></tr>
+        <tr><th>Streaming</th><td>Grant or deny access to a specific film.</td></tr>
+      </tbody>
+    </table>
+    <footer>Chris Richardson, Database per Service</footer>
+  </section>
+  <section>
+    <h2>Playback takes two paths</h2>
+    <p>Streaming grants access. The content delivery network (CDN) sends the video.</p>
+    <div class="path">
+      <h3>Access request</h3>
+      <div class="route"><b>Player</b><i></i><b>API gateway</b><i></i><b>Streaming</b><i></i><b>Profile, plan and rights checks</b></div>
+      <p>On approval, the player receives a playlist URL and a signed cookie valid for 15 minutes.</p>
+    </div>
+    <div class="path">
+      <h3>Video request</h3>
+      <div class="route"><b>Player</b><i></i><b>CDN edge</b><i></i><b>Private origin on a cache miss</b></div>
+      <p>The edge validates access on every request. The player fetches one segment per four seconds of video.</p>
+    </div>
+    <footer>RFC 8216, §§ 3–4 and 6, and the Amazon CloudFront guide to signed cookies</footer>
+  </section>
+  <section>
+    <h2>How much traffic reaches the servers?</h2>
+    <p>We assume one million one-hour sessions per day. Peak demand is four times the average.</p>
+    <table class="numeric">
+      <thead><tr><th>Metric</th><th>Calculation</th><th>Estimate</th></tr></thead>
+      <tbody>
+        <tr><th>API calls per session</th><td>12 before play + 1 start + 4 renewals + 120 updates</td><td>137</td></tr>
+        <tr><th>Average API load</th><td>137 million calls ÷ 86,400 seconds</td><td>1,586 req/s</td></tr>
+        <tr><th>Peak API load</th><td>4 × average API load</td><td>6,343 req/s</td></tr>
+        <tr><th>Peak viewers</th><td>4 × 1 million viewer hours ÷ 24 hours</td><td>166,667</td></tr>
+        <tr><th>Peak segment load</th><td>Peak viewers ÷ 4 seconds per segment</td><td>41,667 req/s</td></tr>
+      </tbody>
+    </table>
+    <footer>Planning estimates for the proposed service. Segment requests go directly to the CDN.</footer>
+  </section>
+  <section class="dark">
+    <h2>Cache misses set the load on the origin</h2>
+    <p>At 4 Mbit/s per viewer, the CDN sends roughly 667 Gbit/s to viewers at peak demand.</p>
+    <div class="pair">
+      <div><h3>Cache serves 97% of bytes</h3><strong>20 Gbit/s</strong><p>The origin supplies the remaining 3%.</p></div>
+      <div><h3>Cache serves 90% of bytes</h3><strong>66.7 Gbit/s</strong><p>The origin supplies the remaining 10%.</p></div>
+    </div>
+    <p class="conclusion">The origin would need over three times as much bandwidth. Before a premiere, preload the opening segments and measure cache performance in each region.</p>
+    <footer>Model estimates assume each missing byte comes from the origin once.</footer>
+  </section>
+  <section>
+    <h2>When is a film ready?</h2>
+    <p>Video Processing prepares each version before the Catalog offers it to viewers.</p>
+    <div class="stages">
+      <h3>1. Encode</h3>
+      <p>A worker reads the master file and writes versions at different bit rates to private storage.</p>
+      <h3>2. Verify</h3>
+      <p>The worker checks all segments and playlists. A missing file keeps the new version offline.</p>
+      <h3>3. Commit</h3>
+      <p>One database transaction records the ready status and the publication event in an outbox.</p>
+      <h3>4. Publish</h3>
+      <p>A relay forwards the event through a broker. The Catalog ignores duplicate events for the same version.</p>
+    </div>
+    <footer>Chris Richardson, Transactional Outbox</footer>
+  </section>
+  <section>
+    <h2>How much storage does the catalog need?</h2>
+    <p>The model covers 10,000 two-hour films. All versions of each film add up to 12 Mbit/s.</p>
+    <div class="pair">
+      <div><h3>One copy of every version</h3><strong>108 TB</strong><p>72 million seconds × 12 Mbit/s ÷ 8 bits per byte</p></div>
+      <div><h3>Two copies of every version</h3><strong>216 TB</strong><p>Each of two regions stores a complete copy.</p></div>
+    </div>
+    <p class="conclusion">The player streams one version at a time. The platform stores every version and needs additional capacity for master files and CDN caches.</p>
+    <footer>Model estimates use decimal units. One terabyte equals one trillion bytes.</footer>
+  </section>
+  <section class="dark">
+    <h2>The premiere test</h2>
+    <p>100,000 starts in a minute would mean about 1,667 starts per second.</p>
+    <div class="stages">
+      <h3>Test load</h3>
+      <p>Simulate 2,000 starts per second for one minute with recommendations offline.</p>
+      <h3>First frame</h3>
+      <p>At least 95% of eligible viewers should see the first frame within two seconds of pressing play.</p>
+      <h3>Access control</h3>
+      <p>Try expired subscriptions and a Billing outage separately. Neither case should produce a new playback cookie.</p>
+      <h3>Capacity check</h3>
+      <p>Measure the cache hit ratio in bytes and the load on the origin while viewers start the same film.</p>
+    </div>
+    <footer>Proposed acceptance criteria for a future load test</footer>
+  </section>
+</main>
+<script>
+const slides = Array.from(document.querySelectorAll("section"));
+function resize() {
+  const scale = Math.min(innerWidth / 1280, innerHeight / 720);
+  document.documentElement.style.setProperty("--zoom", scale);
+}
+function display() {
+  const value = Number(location.hash.slice(1));
+  const index = Number.isInteger(value) && value >= 1 && value <= slides.length ? value - 1 : 0;
+  slides.forEach((slide, i) => {
+    if (i === index) slide.setAttribute("aria-current", "page");
+    else slide.removeAttribute("aria-current");
+  });
+}
+function go(by) {
+  const index = slides.indexOf(document.querySelector("[aria-current]"));
+  location.hash = Math.max(1, Math.min(slides.length, index + by + 1));
+}
+addEventListener("resize", resize);
+addEventListener("hashchange", display);
+addEventListener("keydown", event => {
+  if (["ArrowRight", "PageDown", " "].includes(event.key)) go(1);
+  if (["ArrowLeft", "PageUp"].includes(event.key)) go(-1);
+  if (event.key === "Home") go(-slides.length);
+  if (event.key === "End") go(slides.length);
+});
+addEventListener("click", event => go(event.clientX < innerWidth / 3 ? -1 : 1));
+resize();
+display();
+</script>
+</body>
+</html>
