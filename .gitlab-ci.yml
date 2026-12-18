@@ -1,0 +1,5 @@
+include:
+  - local: "/hw_6/.gitlab-ci.yml"
+
+variables:
+  CLOUDCALC_DIR: "hw_6"
