@@ -1,0 +1,33 @@
+x-client: &client
+  build: .
+  environment:
+    RABBITMQ_HOST: rabbitmq
+    RABBITMQ_USER: cloudcalc
+    RABBITMQ_PASSWORD: ${CLOUDCALC_PASSWORD:?Use ./run.sh or set CLOUDCALC_PASSWORD}
+  depends_on:
+    rabbitmq:
+      condition: service_healthy
+  restart: on-failure
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: cloudcalc
+      RABBITMQ_DEFAULT_PASS: ${CLOUDCALC_PASSWORD:?Use ./run.sh or set CLOUDCALC_PASSWORD}
+    ports:
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  producer:
+    <<: *client
+    command: ["python", "producer.py"]
+
+  consumer:
+    <<: *client
+    command: ["python", "consumer.py"]
