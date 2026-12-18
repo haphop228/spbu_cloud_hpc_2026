@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-config
+  namespace: cloudcalc
+data:
+  POSTGRES_DB: cloudcalc
+  POSTGRES_USER: cloudcalc
+  POSTGRES_HOST: postgres

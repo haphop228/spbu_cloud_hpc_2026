@@ -1,0 +1,4 @@
+*
+!default.conf
+!static/
+!static/**
