@@ -1,13 +1,24 @@
 #!/bin/sh
-# GitLab supplies the OCI archives from the build job in the checkout root.
+# Both CI systems pass the two tested OCI archives in the working directory.
 set -eu
 
-: "${CI_COMMIT_SHA:?Missing commit SHA}"
-: "${CI_DEFAULT_BRANCH:?Missing default branch}"
-[ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ] || {
-    echo "Only the default branch can publish." >&2
-    exit 1
-}
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$GITHUB_REF" = refs/heads/main ] || {
+        echo "Run the release workflow manually from main." >&2
+        exit 1
+    }
+    commit=${GITHUB_SHA:?Missing commit SHA}
+    pipeline="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+    : "${DOCKERHUB_USERNAME:?Set the Docker ID in the workflow}"
+    : "${DOCKERHUB_TOKEN:?Add DOCKERHUB_TOKEN to GitHub Actions secrets}"
+else
+    commit=${CI_COMMIT_SHA:?Missing commit SHA}
+    pipeline=$CI_PIPELINE_URL
+    [ "${CI_COMMIT_BRANCH:-}" = "${CI_DEFAULT_BRANCH:?Missing default branch}" ] || {
+        echo "Only the default branch can publish." >&2
+        exit 1
+    }
+fi
 test -s cloudcalc.tar && test -s postgres.tar || {
     echo "Both image archives are required." >&2
     exit 1
@@ -16,7 +27,7 @@ test -s cloudcalc.tar && test -s postgres.tar || {
 if [ -n "${DOCKERHUB_USERNAME:-}" ] || [ -n "${DOCKERHUB_TOKEN:-}" ]; then
     : "${DOCKERHUB_USERNAME:?Set the Docker ID in GitLab CI/CD variables}"
     : "${DOCKERHUB_TOKEN:?Set a protected Docker Hub token in GitLab CI/CD variables}"
-    [ "${CI_COMMIT_REF_PROTECTED:-}" = true ] || {
+    [ "${GITHUB_ACTIONS:-}" = true ] || [ "${CI_COMMIT_REF_PROTECTED:-}" = true ] || {
         echo "Docker Hub releases require a protected branch." >&2
         exit 1
     }
@@ -34,7 +45,7 @@ fi
 trap 'skopeo logout "$registry"' EXIT
 
 copy_image() {
-    skopeo copy "oci-archive:$1" "docker://$image:$2"
+    skopeo copy --all "oci-archive:$1" "docker://$image:$2"
 }
 
 verify_tags() {
@@ -48,10 +59,14 @@ verify_tags() {
 }
 
 # Upload both immutable-by-convention tags before updating the moving tags.
-copy_image cloudcalc.tar "$CI_COMMIT_SHA"
-copy_image postgres.tar "db-$CI_COMMIT_SHA"
+copy_image cloudcalc.tar "$commit"
+copy_image postgres.tar "db-$commit"
 copy_image cloudcalc.tar latest
 copy_image postgres.tar db-latest
-verify_tags "$CI_COMMIT_SHA" latest
-verify_tags "db-$CI_COMMIT_SHA" db-latest
-printf '%s\n' "$CI_PIPELINE_URL" "$page"
+verify_tags "$commit" latest
+verify_tags "db-$commit" db-latest
+printf '%s\n' "$pipeline" "$page"
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    printf 'Published `%s` and `db-%s` for AMD64 and ARM64. [Docker Hub](%s)\n' \
+        "$commit" "$commit" "$page" >> "$GITHUB_STEP_SUMMARY"
+fi

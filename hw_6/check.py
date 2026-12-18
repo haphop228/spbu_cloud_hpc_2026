@@ -1,5 +1,6 @@
 """Recreate both containers, retaining the named volume, then verify the saved row."""
 
+import argparse
 import json
 import os
 import subprocess
@@ -17,8 +18,9 @@ def run(*args):
     subprocess.run([*COMPOSE, *args], cwd=ROOT, check=True)
 
 
-def check():
-    run("up", "--build", "-d", "--wait")
+def check(*, build=True):
+    options = [] if build else ["--no-build", "--pull", "never"]
+    run("up", *(["--build"] if build else options), "-d", "--wait")
     request = Request(
         API,
         data=json.dumps({"a": "0.1", "op": "add", "b": "0.2"}).encode(),
@@ -29,7 +31,7 @@ def check():
     if row["result"] != "0.3":
         raise SystemExit(f"Ожидалось 0.3, получено {row['result']}")
     print(f"До пересоздания контейнеров: {row}", flush=True)
-    run("up", "-d", "--force-recreate", "--wait")
+    run("up", *options, "-d", "--force-recreate", "--wait")
     with urlopen(API + "?limit=100", timeout=10) as response:
         if row not in json.load(response):
             raise SystemExit("Сохранённая запись пропала из истории.")
@@ -37,4 +39,6 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--no-build", action="store_true", help="Use local images only")
+    check(build=not parser.parse_args().no_build)
